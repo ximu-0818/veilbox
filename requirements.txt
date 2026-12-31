@@ -1,0 +1,6 @@
+camoufox[geoip]
+fastapi
+uvicorn[standard]
+pydantic>=2.7
+httpx[socks]
+pytest

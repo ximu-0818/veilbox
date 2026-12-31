@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VeilBox — Fingerprint &amp; Leak Audit</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --surface: #0f131b;
+      --surface-2: #151b26;
+      --border: #1e2636;
+      --border-strong: #2d394f;
+      --text: #f1f5f9;
+      --muted: #76859b;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --mono: "Consolas", "SFMono-Regular", "Menlo", monospace;
+      --sans: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 32px 24px 64px;
+      background: var(--bg); color: var(--text);
+      font-family: var(--sans); line-height: 1.5;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .links a {
+      text-decoration: none; color: var(--text); background: var(--surface);
+      border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px;
+      font-size: 12px; font-family: var(--mono);
+    }
+    .links a:hover { border-color: var(--ok); color: var(--ok); }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 12.5px; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .badge {
+      font-size: 11px; font-family: var(--mono); padding: 2px 8px; border-radius: 999px;
+      border: 1px solid transparent; text-transform: none; letter-spacing: 0;
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(16,185,129,.35); background: rgba(16,185,129,.1); }
+    .badge.warn { color: var(--warn); border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.1); }
+    .badge.bad { color: var(--bad); border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+    .kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.04); font-size: 13px; }
+    .kv:last-child { border-bottom: none; }
+    .k { color: var(--muted); flex-shrink: 0; }
+    .v { font-family: var(--mono); text-align: right; word-break: break-all; font-size: 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 5px;
+      background: rgba(255,255,255,.03); border: 1px solid var(--border);
+    }
+    .chip.leak { border-color: rgba(239,68,68,.55); color: #fca5a5; background: rgba(239,68,68,.12); }
+    .chip.safe { border-color: rgba(16,185,129,.4); color: #6ee7b7; background: rgba(16,185,129,.08); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>VeilBox Local Fingerprint &amp; Leak Audit</h1>
+        <div class="sub">Real-time readout of timezone, locale, HTTP headers, WebRTC, hardware, and font isolation exposed by this sandbox</div>
+      </div>
+      <div class="links">
+        <a href="/search">Back to Search</a>
+        <a href="https://browserleaks.com/ip" target="_blank" rel="noreferrer">BrowserLeaks IP/DNS</a>
+        <a href="https://browserleaks.com/webrtc" target="_blank" rel="noreferrer">WebRTC Test</a>
+        <a href="https://browserleaks.com/fonts" target="_blank" rel="noreferrer">Font Test</a>
+        <a href="https://ipleak.net/" target="_blank" rel="noreferrer">IPLeak</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Timezone &amp; Locale <span id="tz-badge" class="badge ok">Verified</span></h2>
+        <div class="kv"><span class="k">Intl TimeZone</span><span class="v" id="v-tz">—</span></div>
+        <div class="kv"><span class="k">Date Offset (min)</span><span class="v" id="v-offset">—</span></div>
+        <div class="kv"><span class="k">Local Time String</span><span class="v" id="v-date">—</span></div>
+        <div class="kv"><span class="k">navigator.language</span><span class="v" id="v-lang">—</span></div>
+        <div class="kv"><span class="k">navigator.languages</span><span class="v" id="v-langs">—</span></div>
+        <div class="kv"><span class="k">HTTP Accept-Language</span><span class="v" id="v-http-lang">—</span></div>
+      </section>
+
+      <section class="card">
+        <h2>WebRTC &amp; API Surface <span id="webrtc-badge" class="badge warn">Probing</span></h2>
+        <div class="kv"><span class="k">RTCPeerConnection</span><span class="v" id="v-rtc-api">—</span></div>
+        <div class="kv"><span class="k">ICE Candidates</span><span class="v" id="v-rtc-ips">—</span></div>
+        <div class="kv"><span class="k">Global Privacy Control</span><span class="v" id="v-gpc">—</span></div>
+        <div class="kv"><span class="k">sendBeacon API</span><span class="v" id="v-beacon">—</span></div>
+        <div class="kv"><span class="k">Battery API</span><span class="v" id="v-battery">—</span></div>
+        <div class="kv"><span class="k">Geolocation API</span><span class="v" id="v-geo">—</span></div>
+      </section>
+
+      <section class="card">
+        <h2>Platform &amp; Hardware <span class="badge ok">Core</span></h2>
+        <div class="kv"><span class="k">Platform</span><span class="v" id="v-plat">—</span></div>
+        <div class="kv"><span class="k">User-Agent</span><span class="v" id="v-ua">—</span></div>
+        <div class="kv"><span class="k">Screen / Viewport</span><span class="v" id="v-screen">—</span></div>
+        <div class="kv"><span class="k">DPR / ColorDepth</span><span class="v" id="v-dpr">—</span></div>
+        <div class="kv"><span class="k">CPU Cores</span><span class="v" id="v-cores">—</span></div>
+        <div class="kv"><span class="k">WebGL Renderer</span><span class="v" id="v-webgl">—</span></div>
+      </section>
+
+      <section class="card" style="grid-column: 1 / -1;">
+        <h2>Host CJK Font Isolation Probe <span id="font-badge" class="badge warn">Probing</span></h2>
+        <div class="sub" style="margin-bottom:8px;">
+          Canvas text-width differential check against common host East-Asian system fonts (Green = Isolated, Red = Exposed).
+        </div>
+        <div id="cjk-fonts" class="chips"></div>
+        <div class="sub" style="margin:14px 0 8px;">Standard Western font visibility:</div>
+        <div id="west-fonts" class="chips"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const set = (id, val) => { document.getElementById(id).textContent = val; };
+
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const now = new Date();
+      set("v-tz", tz || "unknown");
+      set("v-offset", String(now.getTimezoneOffset()));
+      set("v-date", now.toString());
+      set("v-lang", navigator.language || "—");
+      set("v-langs", (navigator.languages || []).join(", "));
+    } catch (e) { set("v-tz", String(e)); }
+
+    fetch("/api/self-test-headers").then(r => r.json()).then(h => {
+      set("v-http-lang", h.accept_language || "(empty)");
+      set("v-gpc", h.sec_gpc ? "1 (Enabled)" : String(navigator.globalPrivacyControl || "off"));
+    }).catch(() => {});
+
+    set("v-plat", navigator.platform || "—");
+    set("v-ua", navigator.userAgent || "—");
+    set("v-screen", `${screen.width}x${screen.height} / ${window.innerWidth}x${window.innerHeight}`);
+    set("v-dpr", `${window.devicePixelRatio} / ${screen.colorDepth}bit`);
+    set("v-cores", String(navigator.hardwareConcurrency || "—"));
+    set("v-beacon", typeof navigator.sendBeacon === "function" ? "available" : "blocked");
+    set("v-battery", typeof navigator.getBattery === "function" ? "available" : "blocked");
+    set("v-geo", "geolocation" in navigator ? "permission gated" : "blocked");
+
+    try {
+      const c = document.createElement("canvas");
+      const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (!gl) {
+        set("v-webgl", "Disabled / Blocked");
+      } else {
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        const vendor = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+        const renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        set("v-webgl", `${vendor} | ${renderer}`);
+      }
+    } catch (e) {
+      set("v-webgl", "Blocked");
+    }
+
+    (async () => {
+      const badge = document.getElementById("webrtc-badge");
+      if (typeof RTCPeerConnection === "undefined") {
+        set("v-rtc-api", "Disabled (Undefined)");
+        set("v-rtc-ips", "None (Zero Leak)");
+        badge.className = "badge ok";
+        badge.textContent = "Blocked";
+        return;
+      }
+      set("v-rtc-api", "Present");
+      try {
+        const pc = new RTCPeerConnection({ iceServers: [] });
+        const found = new Set();
+        pc.createDataChannel("veilbox");
+        pc.onicecandidate = ev => {
+          if (ev.candidate && ev.candidate.candidate) {
+            const m = ev.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9:]+:[a-f0-9:]+)/i);
+            if (m) found.add(m[1]);
+          }
+        };
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        setTimeout(() => {
+          pc.close();
+          if (found.size === 0) {
+            set("v-rtc-ips", "No host IP exposed");
+            badge.className = "badge ok";
+            badge.textContent = "Zero Leak";
+          } else {
+            set("v-rtc-ips", Array.from(found).join(", "));
+            badge.className = "badge warn";
+            badge.textContent = "Candidates Present";
+          }
+        }, 700);
+      } catch (e) {
+        set("v-rtc-ips", "Blocked by browser policy");
+        badge.className = "badge ok";
+        badge.textContent = "Policy Blocked";
+      }
+    })();
+
+    (() => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const sample = "mmmmmmmmmmlli\u6c49\u5b57\u6d4b\u8bd51234567890";
+      const baselines = ["monospace", "sans-serif", "serif"];
+      const baseWidths = {};
+      for (const b of baselines) {
+        ctx.font = `72px ${b}`;
+        baseWidths[b] = ctx.measureText(sample).width;
+      }
+      function hasFont(name) {
+        for (const b of baselines) {
+          ctx.font = `72px "${name}", ${b}`;
+          if (Math.abs(ctx.measureText(sample).width - baseWidths[b]) > 0.5) return true;
+        }
+        return false;
+      }
+      const cjkList = ["Microsoft YaHei", "SimSun", "SimHei", "KaiTi", "FangSong", "PingFang SC", "DengXian", "Hiragino Sans GB", "Noto Sans CJK SC"];
+      const westList = ["Arial", "Segoe UI", "Calibri", "Helvetica Neue", "Georgia", "Times New Roman", "Verdana", "Consolas", "Ubuntu", "Menlo"];
+      const cjkBox = document.getElementById("cjk-fonts");
+      const westBox = document.getElementById("west-fonts");
+      let leaked = 0;
+      for (const f of cjkList) {
+        const hit = hasFont(f);
+        if (hit) leaked++;
+        const el = document.createElement("span");
+        el.className = "chip " + (hit ? "leak" : "safe");
+        el.textContent = `${f}: ${hit ? "EXPOSED" : "Isolated"}`;
+        cjkBox.appendChild(el);
+      }
+      for (const f of westList) {
+        const hit = hasFont(f);
+        const el = document.createElement("span");
+        el.className = "chip";
+        el.textContent = `${f}: ${hit ? "Visible" : "Hidden"}`;
+        westBox.appendChild(el);
+      }
+      const fb = document.getElementById("font-badge");
+      if (leaked === 0) {
+        fb.className = "badge ok";
+        fb.textContent = "0 CJK Fonts Exposed";
+      } else {
+        fb.className = "badge bad";
+        fb.textContent = `${leaked} CJK Fonts Exposed`;
+      }
+    })();
+  </script>
+</body>
+</html>

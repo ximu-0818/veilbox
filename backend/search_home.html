@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VeilBox — Private Search</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --surface: #0f131b;
+      --surface-2: #151b26;
+      --border: #1e2636;
+      --border-strong: #2d394f;
+      --ink: #f1f5f9;
+      --ink-2: #a8b5c8;
+      --muted: #6f7f96;
+      --accent: #10b981;
+      --accent-dim: rgba(16, 185, 129, 0.11);
+      --accent-border: rgba(16, 185, 129, 0.34);
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --sans: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+      --mono: "Consolas", "SFMono-Regular", "Menlo", monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; min-height: 100%; background: var(--bg); color: var(--ink);
+      font-family: var(--sans); line-height: 1.5; -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: rgba(16, 185, 129, 0.28); }
+
+    /* Top Shield Strip */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 28px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .topbar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 9px;
+      font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em; color: var(--ink);
+    }
+    .brand-icon {
+      width: 24px; height: 24px; border-radius: 6px;
+      background: var(--accent-dim); border: 1px solid var(--accent-border);
+      display: grid; place-items: center; color: var(--accent);
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 5px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 11px; color: var(--ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .pill.ok { border-color: var(--accent-border); background: var(--accent-dim); color: #6ee7b7; }
+    .pill.bad { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); color: #fca5a5; }
+    .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+    .dot.bad { background: var(--danger); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 6px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--ink-2); font-size: 12px; font-weight: 500;
+      cursor: pointer; text-decoration: none; font-family: inherit;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+    .btn:hover { border-color: var(--border-strong); background: #1b2331; color: var(--ink); }
+    .btn.reset { border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; background: rgba(245, 158, 11, 0.08); }
+    .btn.reset:hover { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.5); }
+
+    /* Center Search Stage */
+    main {
+      max-width: 780px; margin: 0 auto;
+      padding: 76px 24px 64px;
+      display: flex; flex-direction: column; gap: 26px;
+    }
+    .hero { text-align: center; }
+    .hero h1 {
+      margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em;
+    }
+    .hero p {
+      margin: 8px 0 0; font-size: 13px; color: var(--muted);
+    }
+
+    /* Segmented Engine Selector */
+    .engines-wrap { display: flex; justify-content: center; }
+    .engines {
+      display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 3px;
+      padding: 3px; border-radius: 9px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .eng-btn {
+      background: transparent; border: 1px solid transparent;
+      color: var(--muted); padding: 6px 13px; border-radius: 6px;
+      font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+    .eng-btn:hover { color: var(--ink); }
+    .eng-btn.active {
+      background: var(--surface-2); border-color: var(--border-strong); color: var(--ink);
+    }
+
+    /* Search Input */
+    .search-form {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 11px; padding: 7px 7px 7px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      transition: border-color 140ms ease;
+    }
+    .search-form:focus-within { border-color: var(--accent); }
+    .search-icon { color: var(--muted); display: grid; place-items: center; flex-shrink: 0; }
+    .search-form input {
+      flex: 1; border: none; background: transparent; color: var(--ink);
+      font-size: 14.5px; outline: none; caret-color: var(--accent);
+      padding: 6px 0;
+    }
+    .search-form input::placeholder { color: var(--muted); }
+    .search-form button {
+      background: var(--accent); color: #04130d; border: none;
+      border-radius: 7px; padding: 9px 18px; font-size: 13px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+      transition: background 120ms ease;
+    }
+    .search-form button:hover { background: #1ec990; }
+
+    /* Shortcuts Grid */
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--muted); margin-bottom: 10px;
+      padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    }
+    .shortcuts {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .shortcut {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 13px 15px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      text-decoration: none; color: var(--ink);
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+    .shortcut:hover { border-color: var(--border-strong); background: var(--surface-2); }
+    .shortcut-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .shortcut strong { font-size: 13.5px; font-weight: 600; }
+    .shortcut span { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
+    .shortcut-arrow { color: var(--muted); flex-shrink: 0; }
+    .shortcut:hover .shortcut-arrow { color: var(--accent); }
+
+    /* Live telemetry strip */
+    .telemetry {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px; padding: 14px 18px; border-radius: 9px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .stat-k { font-size: 11px; color: var(--muted); }
+    .stat-v {
+      font-family: var(--mono); font-size: 12px; margin-top: 3px;
+      word-break: break-all; font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 720px) {
+      .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand">
+        <span class="brand-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </span>
+        <span id="profile-label">VeilBox Sandbox</span>
+      </span>
+      <span class="pill ok" id="pill-tz"><span class="dot"></span><span id="txt-tz">Checking…</span></span>
+      <span class="pill ok" id="pill-rtc"><span class="dot"></span><span id="txt-rtc">WebRTC…</span></span>
+      <span class="pill ok" id="pill-fonts"><span class="dot"></span><span id="txt-fonts">Fonts…</span></span>
+    </div>
+    <div class="topbar-actions">
+      <a class="btn" href="/self-test">Fingerprint Audit</a>
+      <button class="btn" id="btn-switch" type="button">Switch Environment</button>
+      <button class="btn reset" id="btn-burn" type="button" style="display:none;">Reset Session</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>VeilBox Private Search</h1>
+      <p>Remote DNS tunnel active · Isolated storage · Host CJK fonts &amp; WebRTC shielded</p>
+    </div>
+
+    <div class="engines-wrap">
+      <div class="engines" id="engines"></div>
+    </div>
+
+    <form class="search-form" id="search-form">
+      <span class="search-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </span>
+      <input
+        id="search-input"
+        type="text"
+        autocomplete="off"
+        autofocus
+        placeholder="Search privately or enter a URL (https://...)"
+      />
+      <button type="submit">Search</button>
+    </form>
+
+    <div>
+      <div class="section-head">
+        <span>Quick Access</span>
+        <span id="proxy-hint" style="font-family:var(--mono);font-size:11.5px;"></span>
+      </div>
+      <div class="shortcuts" id="shortcuts"></div>
+    </div>
+
+    <div class="telemetry">
+      <div>
+        <div class="stat-k">Locale</div>
+        <div class="stat-v" id="s-lang">—</div>
+      </div>
+      <div>
+        <div class="stat-k">Timezone / Offset</div>
+        <div class="stat-v" id="s-tz">—</div>
+      </div>
+      <div>
+        <div class="stat-k">Platform / Screen</div>
+        <div class="stat-v" id="s-hw">—</div>
+      </div>
+      <div>
+        <div class="stat-k">Host CJK Fonts</div>
+        <div class="stat-v" id="s-cjk">—</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const ENGINES = [
+      { id: "ddg", name: "DuckDuckGo", url: "https://duckduckgo.com/?q=" },
+      { id: "startpage", name: "Startpage", url: "https://www.startpage.com/sp/search?query=" },
+      { id: "brave", name: "Brave Search", url: "https://search.brave.com/search?q=" },
+      { id: "google", name: "Google", url: "https://www.google.com/search?q=" },
+      { id: "bing", name: "Bing", url: "https://www.bing.com/search?q=" },
+    ];
+
+    const SHORTCUTS = [
+      { name: "Claude AI", host: "claude.ai", url: "https://claude.ai/" },
+      { name: "ChatGPT", host: "chatgpt.com", url: "https://chatgpt.com/" },
+      { name: "GitHub", host: "github.com", url: "https://github.com/" },
+      { name: "BrowserLeaks IP", host: "browserleaks.com/ip", url: "https://browserleaks.com/ip" },
+      { name: "IPLeak DNS Test", host: "ipleak.net", url: "https://ipleak.net/" },
+      { name: "Wikipedia", host: "en.wikipedia.org", url: "https://en.wikipedia.org/" },
+    ];
+
+    let currentEngine = localStorage.getItem("veilbox_engine") || "ddg";
+    const params = new URLSearchParams(window.location.search);
+    const boxId = params.get("box_id") || "";
+
+    function renderEngines() {
+      const wrap = document.getElementById("engines");
+      wrap.innerHTML = "";
+      for (const eng of ENGINES) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "eng-btn" + (eng.id === currentEngine ? " active" : "");
+        b.textContent = eng.name;
+        b.onclick = () => {
+          currentEngine = eng.id;
+          localStorage.setItem("veilbox_engine", eng.id);
+          renderEngines();
+        };
+        wrap.appendChild(b);
+      }
+    }
+
+    function renderShortcuts() {
+      const wrap = document.getElementById("shortcuts");
+      wrap.innerHTML = "";
+      for (const s of SHORTCUTS) {
+        const a = document.createElement("a");
+        a.className = "shortcut";
+        a.href = s.url;
+        a.innerHTML = `
+          <span class="shortcut-text">
+            <strong>${s.name}</strong>
+            <span>${s.host}</span>
+          </span>
+          <svg class="shortcut-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+        `;
+        wrap.appendChild(a);
+      }
+    }
+
+    document.getElementById("search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const raw = document.getElementById("search-input").value.trim();
+      if (!raw) return;
+      if (/^https?:\/\//i.test(raw)) {
+        window.location.href = raw;
+        return;
+      }
+      if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(raw) && !raw.includes(" ")) {
+        window.location.href = "https://" + raw;
+        return;
+      }
+      const eng = ENGINES.find(x => x.id === currentEngine) || ENGINES[0];
+      window.location.href = eng.url + encodeURIComponent(raw);
+    });
+
+    // Live JS environment verification
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown";
+    const off = new Date().getTimezoneOffset();
+    document.getElementById("txt-tz").textContent = tz;
+    document.getElementById("s-tz").textContent = `${tz} (${off}m)`;
+    document.getElementById("s-lang").textContent = (navigator.languages || [navigator.language]).join(", ");
+    document.getElementById("s-hw").textContent = `${navigator.platform} / ${screen.width}x${screen.height}`;
+
+    const rtcDisabled = typeof RTCPeerConnection === "undefined";
+    document.getElementById("txt-rtc").textContent = rtcDisabled ? "WebRTC Blocked" : "WebRTC Controlled";
+
+    // Canvas-based host CJK font leak probe
+    (() => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const sample = "mmmmmmmmmmlli\u6c49\u5b57\u6d4b\u8bd51234567890";
+      const base = ["monospace", "sans-serif", "serif"].map(b => {
+        ctx.font = `72px ${b}`;
+        return ctx.measureText(sample).width;
+      });
+      const cjk = ["Microsoft YaHei", "SimSun", "SimHei", "KaiTi", "FangSong", "PingFang SC", "DengXian"];
+      let leaked = 0;
+      for (const f of cjk) {
+        const hit = ["monospace", "sans-serif", "serif"].some((b, idx) => {
+          ctx.font = `72px "${f}", ${b}`;
+          return Math.abs(ctx.measureText(sample).width - base[idx]) > 0.5;
+        });
+        if (hit) leaked++;
+      }
+      const pf = document.getElementById("pill-fonts");
+      if (leaked === 0) {
+        document.getElementById("txt-fonts").textContent = "0 CJK Fonts Exposed";
+        document.getElementById("s-cjk").textContent = "0 Exposed (Isolated)";
+        document.getElementById("s-cjk").style.color = "#6ee7b7";
+      } else {
+        pf.className = "pill bad";
+        pf.querySelector(".dot").className = "dot bad";
+        document.getElementById("txt-fonts").textContent = `${leaked} CJK Fonts Visible`;
+        document.getElementById("s-cjk").textContent = `${leaked} Exposed`;
+        document.getElementById("s-cjk").style.color = "#fca5a5";
+      }
+    })();
+
+    // Fetch current environment metadata from VeilBox local API (ASCII-safe display)
+    if (boxId) {
+      fetch(`/api/boxes/${encodeURIComponent(boxId)}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data || !data.box) return;
+          const b = data.box;
+          const safeLabel = (b.tag || b.locale_font.primary_locale || "Sandbox").replace(/[^\x20-\x7E]/g, "").trim() || "Isolated Profile";
+          document.getElementById("profile-label").textContent = `VeilBox / ${safeLabel}`;
+          document.title = `VeilBox — ${safeLabel}`;
+          const exit = b.last_proxy_check && b.last_proxy_check.ok
+            ? `Exit ${b.last_proxy_check.exit_ip} (${b.last_proxy_check.country_code})`
+            : `${b.proxy.scheme.toUpperCase()} ${b.proxy.host}:${b.proxy.port}`;
+          document.getElementById("proxy-hint").textContent = `${exit} · Grade ${data.audit.grade}`;
+          document.getElementById("btn-burn").style.display = "inline-flex";
+        })
+        .catch(() => {});
+    }
+
+    document.getElementById("btn-switch").onclick = () => {
+      fetch("/api/system/focus-launcher", { method: "POST" }).catch(() => {});
+    };
+
+    document.getElementById("btn-burn").onclick = () => {
+      if (!boxId) return;
+      if (!confirm("Reset this session? Cookies, cache, and local storage will be wiped and a fresh seed generated.")) return;
+      fetch(`/api/boxes/${encodeURIComponent(boxId)}/burn-relaunch`, { method: "POST" }).catch(() => {});
+    };
+
+    renderEngines();
+    renderShortcuts();
+  </script>
+</body>
+</html>
